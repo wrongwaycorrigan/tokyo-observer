@@ -41,6 +41,7 @@ const START_POSITION = new THREE.Vector3(-9_000, 13_500, 40_000);
 const IDLE_ROTATE_MS = 20_000;
 const MAX_ALTITUDE_M = 60_000;
 const TOUR_FIRST_MS = 120_000;
+const TOUR_START_MS = 45_000;
 const TOUR_MIN_MS = 150_000;
 const TOUR_MAX_MS = 240_000;
 const TOUR_FADE_MS = 1_600;
@@ -50,7 +51,7 @@ const LAYERS = {
   air: { module: traffic, title: 'AIR TRAFFIC', on: true },
   sea: { module: ports, title: 'TOKYO BAY', on: true },
   sonde: { module: radiosondes, title: 'RADIOSONDES', on: true },
-  radio: { module: radio, title: 'RADIO', on: false },
+  radio: { module: radio, title: 'RADIO', on: true },
   quake: { module: quakes, title: 'EARTHQUAKES', on: false },
 };
 
@@ -195,10 +196,10 @@ async function main() {
   weather.start();
   startWarnings();
 
-  function setLayer(key, on) {
+  function setLayer(key, on, byUser = true) {
     const layer = LAYERS[key];
     layer.on = on;
-    layer.module.setEnabled(on);
+    layer.module.setEnabled(on, { autoplay: byUser });
     if (key === 'air') airportsRoot.visible = on;
     $(`menu-${key}`).classList.toggle('active', on);
     $(`panel-${key}`).classList.toggle('hidden', !on);
@@ -206,7 +207,7 @@ async function main() {
   }
   for (const key of Object.keys(LAYERS)) {
     $(`menu-${key}`).addEventListener('click', () => setLayer(key, !LAYERS[key].on));
-    setLayer(key, LAYERS[key].on);
+    setLayer(key, LAYERS[key].on, false);
   }
   const WX_KEY = 'tokyo-observer-weather-panel';
   let wxOn = true;
@@ -683,6 +684,10 @@ async function main() {
 
   await finishBoot();
   $('loading').classList.add('done');
+  // Open in tour mode: count as idle from the start so the view drifts and the first cut comes soon.
+  lastInteraction = performance.now() - IDLE_ROTATE_MS;
+  controls.autoRotate = true;
+  tourNext = performance.now() + TOUR_START_MS;
   ready = true;
 }
 

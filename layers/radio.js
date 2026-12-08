@@ -24,6 +24,7 @@ let all = [];
 let local = [];
 let net = [];
 let autoplayed = false;
+let autoplayArmed = false; // only once the user turns Broadcast on; opening by default stays silent
 let band = 'NET';
 let cursor = 0;
 let playing = null;
@@ -421,14 +422,15 @@ export function init(ctx) {
 }
 
 function autoplay() {
-  if (autoplayed || !group.visible || playing || !stations().length) return;
+  if (!autoplayArmed || autoplayed || !group.visible || playing || !stations().length) return;
   autoplayed = true;
   play(stations()[cursor]);
 }
 
-export function setEnabled(on) {
+export function setEnabled(on, { autoplay: allow = true } = {}) {
   group.visible = on;
   wspr.setEnabled(on);
+  if (on && allow) autoplayArmed = true;
   if (on) autoplay();
 }
 
