@@ -1,0 +1,50 @@
+diff --git a/world/roads.js b/world/roads.js
+index 3d046d4..70abdaf 100644
+--- a/world/roads.js
++++ b/world/roads.js
+@@ -14,7 +14,9 @@ const PAINT = [
+ const SPEED = [[140, 220], [90, 150], [60, 110]];
+ const DAY_CAR_COLORS = ['#ffffff', '#e8e4ec', '#ff6a8a', '#72c8ff', '#ffe27a', '#bcbcc4', '#2a2a34'].map((c) => new THREE.Color(c));
+ const HEAD = new THREE.Color('#fff6e0');
+-const TAIL = new THREE.Color('#ff3030');
++// Tail lights stay deep and small so the bright headlight stream leads and the red only trails.
++const TAIL = new THREE.Color('#9c2a2a');
++const TAIL_SIZE = 0.65;
+ const LAMP = new THREE.Color('#ffb860');
+ 
+ const CAR_VERTEX = /* glsl */ `
+@@ -22,7 +24,9 @@ const CAR_VERTEX = /* glsl */ `
+   uniform float uNight;
+   uniform float uFogNear;
+   uniform float uFogFar;
++  uniform float uTailSize;
+   attribute float aSeed;
++  attribute float aTail;
+   varying vec3 vColor;
+   varying float vAlpha;
+   varying float vFog;
+@@ -32,7 +36,7 @@ const CAR_VERTEX = /* glsl */ `
+     float day = 1.0 - smoothstep(0.2, 0.7, uNight);
+     float share = mix(1.0, 0.4, smoothstep(2500.0, 25000.0, d));
+     float fade = mix(1.0, step(aSeed, share) * mix(1.0, 0.75, smoothstep(2500.0, 25000.0, d)), day);
+-    float shrink = mix(1.0, 1.0 - smoothstep(1500.0, 6000.0, d), day);
++    float shrink = mix(1.0, 1.0 - smoothstep(1500.0, 6000.0, d), day) * mix(1.0, uTailSize, aTail * uNight);
+     vColor = color;
+     vAlpha = fade;
+     vFog = smoothstep(uFogNear, uFogFar, d);
+@@ -61,6 +65,7 @@ function pointMaterial(size) {
+     depthWrite: false,
+     uniforms: {
+       uSize: { value: size },
++      uTailSize: { value: TAIL_SIZE },
+       uNight: SHARED.uNight,
+       uFogColor: SHARED.uFogColor,
+       uFogNear: SHARED.uFogNear,
+@@ -184,6 +189,7 @@ export class Roads {
+     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(CARS * 3), 3));
+     g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(CARS * 3), 3));
+     g.setAttribute('aSeed', new THREE.BufferAttribute(Float32Array.from({ length: CARS }, () => Math.random()), 1));
++    g.setAttribute('aTail', new THREE.BufferAttribute(Float32Array.from(this.cars, (c) => (c.dir > 0 ? 0 : 1)), 1));
+     this.carMaterial = pointMaterial(3);
+     this.traffic = new THREE.Points(g, this.carMaterial);
+     this.traffic.frustumCulled = false;
