@@ -10,6 +10,10 @@ A retro simulation window onto Tokyo Bay. Drift above a little polygon Tokyo bui
 
 ## Run it
 
+You can preview what Tokyo Observer can do here. Your desktop version will have far more options to visualize the bay. 
+
+https://wrongwaycorrigan.github.io/tokyo-observer/
+
 No install or build step. You need Python 3 (or any static file server) and
 an internet connection for the live data.
 

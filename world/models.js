@@ -555,9 +555,9 @@ export function createAirliner(livery, { tint } = {}) {
   return mesh;
 }
 
-export function createModel(name, { tint } = {}) {
+export function createModel(name, { tint, building = false } = {}) {
   _sharedMaterial ??= gouraudMaterial({ side: THREE.DoubleSide, glow: true });
-  const material = tint === undefined ? _sharedMaterial : gouraudMaterial({ tint, side: THREE.DoubleSide, glow: true });
+  const material = tint === undefined && !building ? _sharedMaterial : gouraudMaterial({ tint: tint ?? 0xffffff, side: THREE.DoubleSide, glow: true, building });
   const mesh = new THREE.Mesh(modelGeometry(name), material);
   mesh.userData.modelName = name;
   return mesh;

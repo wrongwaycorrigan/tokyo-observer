@@ -150,8 +150,9 @@ export class City {
     this.group.add(this.lights);
 
     for (const l of LANDMARKS) {
-      const mesh = l.model === 'tokyoTower' ? createModel(l.model, { tint: 0xffffff }) : createModel(l.model);
+      const mesh = l.model === 'tokyoTower' ? createModel(l.model, { tint: 0xffffff }) : createModel(l.model, { building: l.model === 'landmarkTower' });
       if (l.model === 'tokyoTower') this.floodlit = mesh.material;
+      if (l.model === 'landmarkTower') mesh.add(this._crownStrips());
       const pos = toLocal(l.lon, l.lat);
       mesh.position.set(pos.x, this.terrain.heightAt(pos.x, pos.z), pos.z);
       mesh.userData.info = { title: l.name, body: l.note };
@@ -173,6 +174,20 @@ export class City {
     }
   }
 
+  _crownStrips() {
+    const half = (y) => (y < 260 ? 31 * (1 - (0.18 * (y - 120)) / 140) : 25 - ((y - 260) / 40) * 10) * 1.03;
+    const pts = [];
+    for (const [sx, sz] of [[1, 1], [-1, -1]]) {
+      for (const [y0, y1] of [[190, 259.9], [260, 298]]) {
+        pts.push(sx * half(y0), y0, sz * half(y0), sx * half(y1), y1, sz * half(y1));
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    this.stripMaterial = new THREE.LineBasicMaterial({ color: '#e8f4ff', transparent: true, opacity: 0, fog: false });
+    return new THREE.LineSegments(g, this.stripMaterial);
+  }
+
   update(camera) {
     const reach = DRAW_DISTANCE_M + camera.position.y * 0.3;
     for (const chunk of this.chunks) {
@@ -183,5 +198,6 @@ export class City {
       const lit = THREE.MathUtils.smoothstep(SHARED.uNight.value, 0.2, 0.8);
       this.floodlit.uniforms.uSelfLit.value = 0.7 * lit;
     }
+    if (this.stripMaterial) this.stripMaterial.opacity = THREE.MathUtils.smoothstep(SHARED.uNight.value, 0.25, 0.75);
   }
 }
