@@ -96,7 +96,7 @@ async function refresh() {
         obj.add(m);
         return m;
       });
-      obj.add(makeLabel(`M${q.mag.toFixed(1)}${q.shindo ? ` 震度${q.shindo}` : ''} ${jst(q.time)}`, { className: 'label-quake', maxDistance: 400_000 }));
+      obj.add(makeLabel(`M${q.mag.toFixed(1)}${q.shindo ? ` 震度${q.shindo}` : ''} ${jst(q.time)}`, { className: 'label-quake', maxDistance: 400_000, priority: 2 }));
       setInfo(obj, `M${q.mag.toFixed(1)} earthquake`, `${q.place ?? ''}<br>${q.shindo ? `Max intensity shindo ${q.shindo}<br>` : ''}Depth ${q.depth.toFixed(0)} km<br>${new Date(q.time).toLocaleString('en-GB', { timeZone: 'Asia/Tokyo' })} JST<br><a href="${q.url}" target="_blank" rel="noopener noreferrer">${q.source} information</a>`);
       group.add(obj);
       rings.push({ obj, ringMeshes, radius: 1500 * 2 ** q.mag / 8, born: q.time });

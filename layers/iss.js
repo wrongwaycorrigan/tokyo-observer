@@ -64,7 +64,7 @@ export function init(ctx) {
   mesh.material.uniforms.uFogNear = { value: 1e9 };
   mesh.material.uniforms.uFogFar = { value: 2e9 };
   obj.add(mesh);
-  label = makeLabel('ISS', { className: 'label-iss', offsetY: 0 });
+  label = makeLabel('ISS', { className: 'label-iss', offsetY: 0, priority: 2 });
   obj.add(label);
   keepVisible(obj, 108, 70, 600);
   setInfo(obj, 'International Space Station', 'Shown when it is above the Tokyo horizon, in its real direction from the bay. Live position via wheretheiss.at.');

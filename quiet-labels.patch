@@ -1,0 +1,420 @@
+diff --git a/README.md b/README.md
+index 8007f0c..b747562 100644
+--- a/README.md
++++ b/README.md
+@@ -52,6 +52,7 @@ Settings stay in your browser.
+ 
+ - Drag to orbit, scroll to zoom, right-drag to pan
+ - Click TOKYO OBSERVER to return to wide bay view
++- Hover anything to see its label; press `T` to switch between quiet labels and all labels
+ - Add `?hours=6` to the URL to preview another time of day
+ 
+ ## Data
+diff --git a/index.html b/index.html
+index 2131449..7ae4653 100644
+--- a/index.html
++++ b/index.html
+@@ -68,10 +68,33 @@
+       white-space: nowrap;
+       color: var(--text);
+       text-shadow: 1px 1px 0 #000, -1px 0 0 #000, 0 -1px 0 #000;
+-      transform: translateY(-12px);
+-      pointer-events: auto;
++      /* Anchored bottom-centre (CSS2DObject.center = 0.5, 1) and lifted clear of the
++         marker by --lift, with a 1px leader stem back down to the anchor point. */
++      position: relative;
++      margin-top: calc(-1 * var(--lift, 14px));
++      padding: 0 2px;
++      opacity: 0;
++      pointer-events: none;
+       cursor: pointer;
++      transition: opacity 0.22s ease, margin-top 0.18s ease;
++    }
++    .map-label::after {
++      content: '';
++      position: absolute;
++      left: 50%;
++      top: 100%;
++      width: 1px;
++      height: var(--lift, 14px);
++      background: currentColor;
++      opacity: 0.45;
++      pointer-events: none;
++      transition: height 0.18s ease;
+     }
++    .map-label.on { opacity: 0.82; pointer-events: auto; }
++    .map-label.on.pinned, .map-label.on:hover { opacity: 1; }
++    .map-label.compact { font-size: 0; padding: 0; }
++    .map-label.compact::before { content: attr(data-glyph); font-size: 16px; }
++    .map-label.compact::after { opacity: 0.25; }
+     .label-air { color: var(--label-air); }
+     .label-sea, .label-port { text-shadow: none; }
+     .label-sea { color: var(--label-sea); }
+diff --git a/layers/airports.js b/layers/airports.js
+index 7a20e98..3c72df7 100644
+--- a/layers/airports.js
++++ b/layers/airports.js
+@@ -81,7 +81,7 @@ export function init(ctx) {
+     obj.add(createModel('controlTower'));
+     const beacon = beaconPoints();
+     obj.add(beacon);
+-    obj.add(makeLabel(`✈ ${a.icao} ${a.name.toUpperCase()}`, { className: 'label-airport', maxDistance: 140_000, offsetY: 66 }));
++    obj.add(makeLabel(`✈ ${a.icao} ${a.name.toUpperCase()}`, { className: 'label-airport', maxDistance: 140_000, offsetY: 66, priority: 2, glyph: '✈' }));
+     keepVisible(obj, 50, 34, 30, 2);
+     setInfo(obj, `${a.icao} ${a.name}`, `${a.note}<br><br><span class="metar">No METAR from this field.</span>`);
+     root.add(obj);
+diff --git a/layers/ais.js b/layers/ais.js
+index 94fdd5b..514c437 100644
+--- a/layers/ais.js
++++ b/layers/ais.js
+@@ -77,7 +77,7 @@ function upsertVessel(mmsi, updates) {
+ 
+   if (!v.obj) {
+     v.obj = new THREE.Group();
+-    v.label = makeLabel('', { className: 'label-sea', maxDistance: 9_000, offsetY: 12 });
++    v.label = makeLabel('', { className: 'label-sea', maxDistance: 9_000, offsetY: 12, traffic: true });
+     v.obj.add(v.label);
+     v.obj.position.copy(toLocal(v.lon, v.lat));
+     group.add(v.obj);
+diff --git a/layers/iss.js b/layers/iss.js
+index 79318f8..e9792cb 100644
+--- a/layers/iss.js
++++ b/layers/iss.js
+@@ -64,7 +64,7 @@ export function init(ctx) {
+   mesh.material.uniforms.uFogNear = { value: 1e9 };
+   mesh.material.uniforms.uFogFar = { value: 2e9 };
+   obj.add(mesh);
+-  label = makeLabel('ISS', { className: 'label-iss', offsetY: 0 });
++  label = makeLabel('ISS', { className: 'label-iss', offsetY: 0, priority: 2 });
+   obj.add(label);
+   keepVisible(obj, 108, 70, 600);
+   setInfo(obj, 'International Space Station', 'Shown when it is above the Tokyo horizon, in its real direction from the bay. Live position via wheretheiss.at.');
+diff --git a/layers/ports.js b/layers/ports.js
+index 70c0d49..0b54dc3 100644
+--- a/layers/ports.js
++++ b/layers/ports.js
+@@ -89,7 +89,7 @@ export function init(ctx) {
+     const pos = toLocal(p.lon, p.lat);
+     const obj = new THREE.Object3D();
+     obj.position.set(pos.x, ctx.terrain.heightAt(pos.x, pos.z) + 5, pos.z);
+-    obj.add(makeLabel(`⚓︎ ${p.name.toUpperCase()}`, { className: 'label-port', maxDistance: 22_000 }));
++    obj.add(makeLabel(`⚓︎ ${p.name.toUpperCase()}`, { className: 'label-port', maxDistance: 22_000, glyph: '⚓︎' }));
+     setInfo(obj, p.name, `${p.port}<br>${p.description}`);
+     group.add(obj);
+   }
+diff --git a/layers/quakes.js b/layers/quakes.js
+index 1cd8cbb..2dab58a 100644
+--- a/layers/quakes.js
++++ b/layers/quakes.js
+@@ -96,7 +96,7 @@ async function refresh() {
+         obj.add(m);
+         return m;
+       });
+-      obj.add(makeLabel(`M${q.mag.toFixed(1)}${q.shindo ? ` 震度${q.shindo}` : ''} ${jst(q.time)}`, { className: 'label-quake', maxDistance: 400_000 }));
++      obj.add(makeLabel(`M${q.mag.toFixed(1)}${q.shindo ? ` 震度${q.shindo}` : ''} ${jst(q.time)}`, { className: 'label-quake', maxDistance: 400_000, priority: 2 }));
+       setInfo(obj, `M${q.mag.toFixed(1)} earthquake`, `${q.place ?? ''}<br>${q.shindo ? `Max intensity shindo ${q.shindo}<br>` : ''}Depth ${q.depth.toFixed(0)} km<br>${new Date(q.time).toLocaleString('en-GB', { timeZone: 'Asia/Tokyo' })} JST<br><a href="${q.url}" target="_blank" rel="noopener noreferrer">${q.source} information</a>`);
+       group.add(obj);
+       rings.push({ obj, ringMeshes, radius: 1500 * 2 ** q.mag / 8, born: q.time });
+diff --git a/layers/radio.js b/layers/radio.js
+index 16958ca..69c6aa4 100644
+--- a/layers/radio.js
++++ b/layers/radio.js
+@@ -325,6 +325,7 @@ async function loadStations() {
+       obj.position.set(p.x, 400, p.z);
+       obj.add(makeLabel(`♪ ${clean(s.name).toUpperCase().slice(0, 18)}`, {
+         className: 'label-radio',
++        glyph: '♪',
+         maxDistance: 90_000,
+         onClick: () => {
+           select(s);
+diff --git a/layers/towers.js b/layers/towers.js
+index 6560595..5d73f5e 100644
+--- a/layers/towers.js
++++ b/layers/towers.js
+@@ -38,6 +38,7 @@ export function init(ctx, onPlay = () => {}) {
+     }
+     obj.add(makeLabel(`▲ ${s.name.toUpperCase()} ${s.kind}${s.stream ? ' ♪' : ''}`, {
+       className: 'label-tower',
++      glyph: '▲',
+       maxDistance: 110_000,
+       offsetY: s.height * (s.landmark ? 1.45 : 1.25),
+       onClick: s.stream ? () => onPlay(s.stream, obj) : null,
+diff --git a/layers/traffic.js b/layers/traffic.js
+index 759c8ff..b415e4d 100644
+--- a/layers/traffic.js
++++ b/layers/traffic.js
+@@ -102,7 +102,7 @@ function upsert(ac) {
+     const livery = airlineOf(callsign);
+     const mesh = createAirliner(livery, { tint: livery ? 0xffffff : tint.getHex() });
+     obj.add(mesh);
+-    const label = makeLabel(callsign, { className: 'label-air', maxDistance: 40_000, offsetY: 22, priority: 0 });
++    const label = makeLabel(callsign, { className: 'label-air', maxDistance: 40_000, offsetY: 22, priority: 0, traffic: true });
+     obj.add(label);
+     const lights = makeLights();
+     mesh.add(lights);
+diff --git a/main.js b/main.js
+index 11e8adf..b90d391 100644
+--- a/main.js
++++ b/main.js
+@@ -27,7 +27,7 @@ import { updateRainShafts } from './world/rainshaft.js';
+ import { onSourcesChange, saveSettings, settings, sources, summary } from './world/sources.js';
+ import * as feeds from './layers/feeds.js';
+ import * as airports from './layers/airports.js';
+-import { onLabelClick, pick, updateMarkers } from './world/markers.js';
++import { onLabelClick, pick, setLabelFocus, setLabelHover, setLabelMode, updateMarkers } from './world/markers.js';
+ import * as traffic from './layers/traffic.js';
+ import * as ports from './layers/ports.js';
+ import * as radio from './layers/radio.js';
+@@ -360,6 +360,7 @@ async function main() {
+       else if (e.key.toLowerCase() === 's') saveSources();
+       return;
+     }
++    if (e.key.toLowerCase() === 't' && !e.metaKey && !e.ctrlKey && !e.altKey) { setLabelMode(); return; }
+     const map = { a: 'menu-air', s: 'menu-sea', o: 'menu-sonde', b: 'menu-radio', q: 'menu-quake', w: 'menu-wx', h: 'menu-home', l: 'menu-connect', m: 'sound-toggle' };
+     const id = map[e.key.toLowerCase()];
+     if (id) $(id).click();
+@@ -514,6 +515,20 @@ async function main() {
+   });
+   renderer.domElement.addEventListener('wheel', () => { zoomTo = null; }, { passive: true });
+ 
++  // Hovering an object reveals its label. Picking is throttled and skipped while dragging.
++  let hoverNdc = null;
++  let hoverAt = 0;
++  renderer.domElement.addEventListener('pointermove', (e) => {
++    hoverNdc = e.buttons ? null : new THREE.Vector2((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
++    if (!hoverNdc) setLabelHover(null);
++  });
++  renderer.domElement.addEventListener('pointerleave', () => { hoverNdc = null; setLabelHover(null); });
++  function updateHover(now) {
++    if (!hoverNdc || now - hoverAt < 120) return;
++    hoverAt = now;
++    setLabelHover(traffic.pickNear(camera, hoverNdc, 28, window.innerWidth, window.innerHeight) ?? pick(camera, hoverNdc, pickRoots.filter((r) => r.visible)));
++  }
++
+   const _offset = new THREE.Vector3();
+   const _step = new THREE.Vector3();
+   let audioTimer = 0;
+@@ -581,6 +596,8 @@ async function main() {
+     quakes.update(dt, camera, time);
+     radio.update(time);
+     airports.update(time);
++    updateHover(performance.now());
++    setLabelFocus(focusObj);
+     updateMarkers(camera, window.innerHeight);
+ 
+     audioTimer -= dt;
+diff --git a/world/airquality.js b/world/airquality.js
+index 4614a3c..536eb07 100644
+--- a/world/airquality.js
++++ b/world/airquality.js
+@@ -29,7 +29,7 @@ export class AirQuality {
+       const pos = toLocal(p.lon, p.lat);
+       const obj = new THREE.Object3D();
+       obj.position.set(pos.x, Math.max(terrain.heightAt(pos.x, pos.z), 0) + 700, pos.z);
+-      const label = makeLabel(`AQI ${p.name.toUpperCase()}`, { className: 'label-aqi', maxDistance: 120_000 });
++      const label = makeLabel(`AQI ${p.name.toUpperCase()}`, { className: 'label-aqi', maxDistance: 120_000, glyph: '●' });
+       obj.add(label);
+       setInfo(obj, `${p.name} air quality`, 'Waiting for Open-Meteo...');
+       this.group.add(obj);
+@@ -68,7 +68,8 @@ export class AirQuality {
+         const [word, cls] = band(r.aqi);
+         const l = this.labels[i];
+         l.label.element.textContent = `AQI ${r.aqi} ${r.name.toUpperCase()}`;
+-        l.label.element.className = `map-label ${cls}`;
++        l.label.element.classList.remove('label-aqi', 'aqi-good', 'aqi-moderate', 'aqi-sensitive', 'aqi-bad');
++        l.label.element.classList.add(cls);
+         setInfo(l.obj, `${r.name} air quality`, `US AQI ${r.aqi} (${word})<br>PM2.5 ${r.pm25?.toFixed(1)} &micro;g/m&sup3;<br>Ozone ${r.o3?.toFixed(0)} &micro;g/m&sup3;<br>NO&#8322; ${r.no2?.toFixed(0)} &micro;g/m&sup3;<br>Via Open-Meteo`);
+       });
+       report('airquality', true);
+diff --git a/world/markers.js b/world/markers.js
+index 240c222..754df6b 100644
+--- a/world/markers.js
++++ b/world/markers.js
+@@ -5,6 +5,36 @@ const scaled = new Set();
+ const labels = new Set();
+ const _v = new THREE.Vector3();
+ 
++// ── Label reveal policy ────────────────────────────────────────────────
++//   • traffic labels (aircraft, ships: `traffic: true`) show whenever in range
++//   • the followed object and the hovered object always get a full label
++//   • land labels with a `glyph` (towers, radio, ports, AQI, airports) shrink
++//     to that glyph until hovered or followed
++//   • other land labels share a small budget, highest priority and nearest first
++// Press T to switch to the busier "all labels" mode.
++const PLACE_MAX = 3;
++const LIFTS = [14, 34, 54];
++const LABEL_GAP = 4;
++const FADE_MS = 220;
++const MODES = ['minimal', 'all'];
++
++let mode = 'minimal';
++try { if (MODES.includes(localStorage.getItem('labelMode'))) mode = localStorage.getItem('labelMode'); } catch { /* storage unavailable */ }
++
++export function labelMode() { return mode; }
++export function setLabelMode(next) {
++  mode = MODES.includes(next) ? next : MODES[(MODES.indexOf(mode) + 1) % MODES.length];
++  try { localStorage.setItem('labelMode', mode); } catch { /* storage unavailable */ }
++  return mode;
++}
++
++let focusObj = null;
++let hoverObj = null;
++let hoverLabelObj = null;
++export function setLabelFocus(obj) { focusObj = obj ?? null; }
++export function setLabelHover(obj) { hoverObj = obj ?? null; }
++const same = (owner, target) => !!target && (owner === target || owner.userData.info === target.userData.info);
++
+ export function keepVisible(obj, lengthM, minPx = 22, maxScale = 400, baseScale = 1) {
+   obj.userData.keep = { lengthM, minPx, maxScale, baseScale };
+   scaled.add(obj);
+@@ -19,23 +49,31 @@ export function forget(obj) {
+ let labelClick = () => {};
+ export function onLabelClick(fn) { labelClick = fn; }
+ 
+-export function makeLabel(text, { className = '', maxDistance = Infinity, offsetY = 0, onClick = null, priority = 1 } = {}) {
++function ownerOf(label) {
++  let o = label.parent;
++  while (o && !o.userData.info) o = o.parent;
++  return o;
++}
++
++export function makeLabel(text, { className = '', maxDistance = Infinity, offsetY = 0, onClick = null, priority = 1, glyph = null, traffic = false } = {}) {
+   const el = document.createElement('div');
+   el.className = `map-label ${className}`;
+   el.textContent = text;
++  if (glyph) el.dataset.glyph = glyph;
+   if (onClick) {
+     el.classList.add('clickable');
+     el.addEventListener('pointerdown', (e) => { e.stopPropagation(); onClick(); });
+   }
+   const label = new CSS2DObject(el);
++  label.center.set(0.5, 1);
+   el.addEventListener('click', (e) => {
+-    let o = label.parent;
+-    while (o && !o.userData.info) o = o.parent;
++    const o = ownerOf(label);
+     if (o && !onClick) { e.stopPropagation(); labelClick(o); }
+   });
++  el.addEventListener('pointerenter', () => { hoverLabelObj = ownerOf(label); });
++  el.addEventListener('pointerleave', () => { hoverLabelObj = null; });
+   label.position.y = offsetY;
+-  label.userData.maxDistance = maxDistance;
+-  label.userData.priority = priority;
++  Object.assign(label.userData, { maxDistance, priority, glyph, traffic, lift: 0, on: false, offAt: 0 });
+   labels.add(label);
+   return label;
+ }
+@@ -57,43 +95,97 @@ export function updateMarkers(camera, viewportHeight) {
+     const grow = dist > reach ? (dist / reach) ** 0.7 : 1;
+     obj.scale.setScalar(Math.min(maxScale, baseScale * grow));
+   }
++
++  const now = performance.now();
+   const width = viewportHeight * camera.aspect;
+-  const shown = [];
++  const all = mode === 'all';
++  const candidates = [];
+   for (const label of labels) {
++    const u = label.userData;
++    u.want = null;
+     if (!label.parent) continue;
+-    label.visible = false;
+     let on = true;
+     for (let o = label.parent; o; o = o.parent) if (!o.visible) { on = false; break; }
+     if (!on) continue;
+     label.getWorldPosition(_v);
+     const dist = _v.distanceTo(camera.position);
+-    if (dist >= label.userData.maxDistance) continue;
+     _v.project(camera);
+-    if (_v.z < -1 || _v.z > 1 || Math.abs(_v.x) > 1.2 || Math.abs(_v.y) > 1.2) continue;
+-    shown.push({ label, dist: label.userData.placed ? dist * 0.7 : dist, x: ((_v.x + 1) / 2) * width, y: ((1 - _v.y) / 2) * viewportHeight - 12 });
++    if (_v.z < -1 || _v.z > 1 || Math.abs(_v.x) > 1.1 || Math.abs(_v.y) > 1.1) continue;
++    const owner = ownerOf(label);
++    const pinned = !!owner && (same(owner, focusObj) || same(owner, hoverObj) || same(owner, hoverLabelObj));
++    if (!pinned && dist >= u.maxDistance) continue;
++    // Rank: pinned, then traffic, then budgeted land labels, then land glyphs.
++    let rank;
++    if (pinned) rank = 4;
++    else if (u.traffic) rank = 3;
++    else if (u.glyph && !all) rank = 1;
++    else rank = 2;
++    candidates.push({
++      label, pinned, rank, dist: u.on ? dist * 0.7 : dist,
++      compact: !!u.glyph && !pinned && !all,
++      x: ((_v.x + 1) / 2) * width,
++      y: ((1 - _v.y) / 2) * viewportHeight,
++    });
+   }
+-  shown.sort((a, b) => b.label.userData.priority - a.label.userData.priority || a.dist - b.dist);
++  candidates.sort((a, b) => b.rank - a.rank || b.label.userData.priority - a.label.userData.priority || a.dist - b.dist);
++
+   const placed = [];
+-  for (const s of shown) {
+-    const { w, h } = labelSize(s.label);
+-    const box = [s.x - w / 2 - LABEL_GAP, s.y - h / 2 - LABEL_GAP, s.x + w / 2 + LABEL_GAP, s.y + h / 2 + LABEL_GAP];
+-    s.label.userData.placed = !placed.some((p) => box[0] < p[2] && box[2] > p[0] && box[1] < p[3] && box[3] > p[1]);
+-    if (!s.label.userData.placed) continue;
+-    placed.push(box);
+-    s.label.visible = true;
++  let places = 0;
++  for (const c of candidates) {
++    const u = c.label.userData;
++    if (c.rank === 2 && !all && places >= PLACE_MAX) continue;
++    const { w, h } = c.compact ? { w: 18, h: 18 } : labelSize(c.label);
++    // Try the label's current height first so it doesn't hop, then each tier from the lowest.
++    const order = [u.lift, ...LIFTS.keys()].filter((v, i, a) => a.indexOf(v) === i);
++    for (const tier of order) {
++      const lift = LIFTS[tier];
++      const box = [c.x - w / 2 - LABEL_GAP, c.y - lift - h - LABEL_GAP, c.x + w / 2 + LABEL_GAP, c.y - lift + LABEL_GAP];
++      if (placed.some((p) => box[0] < p[2] && box[2] > p[0] && box[1] < p[3] && box[3] > p[1])) continue;
++      placed.push(box);
++      u.want = { tier, compact: c.compact, pinned: c.pinned };
++      if (c.rank === 2) places++;
++      break;
++    }
++  }
++
++  for (const label of labels) apply(label, now);
++}
++
++function apply(label, now) {
++  const u = label.userData;
++  const el = label.element;
++  const want = u.want;
++  if (want) {
++    if (u.lift !== want.tier || !el.style.getPropertyValue('--lift')) {
++      u.lift = want.tier;
++      el.style.setProperty('--lift', `${LIFTS[want.tier]}px`);
++    }
++    el.classList.toggle('compact', want.compact);
++    el.classList.toggle('pinned', want.pinned);
++    // A label just switched to display:'' fades in from the next update, so the transition runs.
++    if (label.visible) u.on = true;
++    else label.visible = true;
++    el.classList.toggle('on', u.on);
++    return;
++  }
++  if (u.on) {
++    u.on = false;
++    u.offAt = now;
++    el.classList.remove('on');
+   }
++  if (label.visible && now - u.offAt > FADE_MS) label.visible = false;
+ }
+ 
+-const LABEL_GAP = 2;
+ function labelSize(label) {
+   const el = label.element;
+   const text = el.textContent;
+   const c = label.userData.size;
+   if (c && c.text.length === text.length && c.measured) return c;
+-  const w = el.offsetWidth;
++  const measurable = label.visible && !el.classList.contains('compact');
++  const w = measurable ? el.offsetWidth : 0;
+   const size = w > 0
+     ? { text, w, h: el.offsetHeight, measured: true }
+-    : { text, w: [...text].reduce((n, ch) => n + (ch.charCodeAt(0) > 0x2000 ? 16 : 8), 0), h: 18, measured: false };
++    : { text, w: [...text].reduce((n, ch) => n + (ch.charCodeAt(0) > 0x2000 ? 16 : 8), 0) + 4, h: 20, measured: false };
+   label.userData.size = size;
+   return size;
+ }

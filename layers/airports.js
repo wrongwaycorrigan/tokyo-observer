@@ -81,7 +81,7 @@ export function init(ctx) {
     obj.add(createModel('controlTower'));
     const beacon = beaconPoints();
     obj.add(beacon);
-    obj.add(makeLabel(`✈ ${a.icao} ${a.name.toUpperCase()}`, { className: 'label-airport', maxDistance: 140_000, offsetY: 66 }));
+    obj.add(makeLabel(`✈ ${a.icao} ${a.name.toUpperCase()}`, { className: 'label-airport', maxDistance: 140_000, offsetY: 66, priority: 2, glyph: '✈' }));
     keepVisible(obj, 50, 34, 30, 2);
     setInfo(obj, `${a.icao} ${a.name}`, `${a.note}<br><br><span class="metar">No METAR from this field.</span>`);
     root.add(obj);

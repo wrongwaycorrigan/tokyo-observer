@@ -77,7 +77,7 @@ function upsertVessel(mmsi, updates) {
 
   if (!v.obj) {
     v.obj = new THREE.Group();
-    v.label = makeLabel('', { className: 'label-sea', maxDistance: 9_000, offsetY: 12 });
+    v.label = makeLabel('', { className: 'label-sea', maxDistance: 9_000, offsetY: 12, traffic: true });
     v.obj.add(v.label);
     v.obj.position.copy(toLocal(v.lon, v.lat));
     group.add(v.obj);

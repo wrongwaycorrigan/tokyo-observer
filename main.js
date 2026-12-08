@@ -27,7 +27,7 @@ import { updateRainShafts } from './world/rainshaft.js';
 import { onSourcesChange, saveSettings, settings, sources, summary } from './world/sources.js';
 import * as feeds from './layers/feeds.js';
 import * as airports from './layers/airports.js';
-import { onLabelClick, pick, updateMarkers } from './world/markers.js';
+import { onLabelClick, pick, setLabelFocus, setLabelHover, setLabelMode, updateMarkers } from './world/markers.js';
 import * as traffic from './layers/traffic.js';
 import * as ports from './layers/ports.js';
 import * as radio from './layers/radio.js';
@@ -360,6 +360,7 @@ async function main() {
       else if (e.key.toLowerCase() === 's') saveSources();
       return;
     }
+    if (e.key.toLowerCase() === 't' && !e.metaKey && !e.ctrlKey && !e.altKey) { setLabelMode(); return; }
     const map = { a: 'menu-air', s: 'menu-sea', o: 'menu-sonde', b: 'menu-radio', q: 'menu-quake', w: 'menu-wx', h: 'menu-home', l: 'menu-connect', m: 'sound-toggle' };
     const id = map[e.key.toLowerCase()];
     if (id) $(id).click();
@@ -514,6 +515,20 @@ async function main() {
   });
   renderer.domElement.addEventListener('wheel', () => { zoomTo = null; }, { passive: true });
 
+  // Hovering an object reveals its label. Picking is throttled and skipped while dragging.
+  let hoverNdc = null;
+  let hoverAt = 0;
+  renderer.domElement.addEventListener('pointermove', (e) => {
+    hoverNdc = e.buttons ? null : new THREE.Vector2((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+    if (!hoverNdc) setLabelHover(null);
+  });
+  renderer.domElement.addEventListener('pointerleave', () => { hoverNdc = null; setLabelHover(null); });
+  function updateHover(now) {
+    if (!hoverNdc || now - hoverAt < 120) return;
+    hoverAt = now;
+    setLabelHover(traffic.pickNear(camera, hoverNdc, 28, window.innerWidth, window.innerHeight) ?? pick(camera, hoverNdc, pickRoots.filter((r) => r.visible)));
+  }
+
   const _offset = new THREE.Vector3();
   const _step = new THREE.Vector3();
   let audioTimer = 0;
@@ -581,6 +596,8 @@ async function main() {
     quakes.update(dt, camera, time);
     radio.update(time);
     airports.update(time);
+    updateHover(performance.now());
+    setLabelFocus(focusObj);
     updateMarkers(camera, window.innerHeight);
 
     audioTimer -= dt;

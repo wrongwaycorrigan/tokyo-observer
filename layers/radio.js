@@ -325,6 +325,7 @@ async function loadStations() {
       obj.position.set(p.x, 400, p.z);
       obj.add(makeLabel(`♪ ${clean(s.name).toUpperCase().slice(0, 18)}`, {
         className: 'label-radio',
+        glyph: '♪',
         maxDistance: 90_000,
         onClick: () => {
           select(s);

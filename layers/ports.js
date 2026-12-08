@@ -89,7 +89,7 @@ export function init(ctx) {
     const pos = toLocal(p.lon, p.lat);
     const obj = new THREE.Object3D();
     obj.position.set(pos.x, ctx.terrain.heightAt(pos.x, pos.z) + 5, pos.z);
-    obj.add(makeLabel(`⚓︎ ${p.name.toUpperCase()}`, { className: 'label-port', maxDistance: 22_000 }));
+    obj.add(makeLabel(`⚓︎ ${p.name.toUpperCase()}`, { className: 'label-port', maxDistance: 22_000, glyph: '⚓︎' }));
     setInfo(obj, p.name, `${p.port}<br>${p.description}`);
     group.add(obj);
   }

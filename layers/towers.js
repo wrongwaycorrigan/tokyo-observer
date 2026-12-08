@@ -38,6 +38,7 @@ export function init(ctx, onPlay = () => {}) {
     }
     obj.add(makeLabel(`▲ ${s.name.toUpperCase()} ${s.kind}${s.stream ? ' ♪' : ''}`, {
       className: 'label-tower',
+      glyph: '▲',
       maxDistance: 110_000,
       offsetY: s.height * (s.landmark ? 1.45 : 1.25),
       onClick: s.stream ? () => onPlay(s.stream, obj) : null,

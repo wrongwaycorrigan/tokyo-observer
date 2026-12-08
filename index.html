@@ -68,10 +68,33 @@
       white-space: nowrap;
       color: var(--text);
       text-shadow: 1px 1px 0 #000, -1px 0 0 #000, 0 -1px 0 #000;
-      transform: translateY(-12px);
-      pointer-events: auto;
+      /* Anchored bottom-centre (CSS2DObject.center = 0.5, 1) and lifted clear of the
+         marker by --lift, with a 1px leader stem back down to the anchor point. */
+      position: relative;
+      margin-top: calc(-1 * var(--lift, 14px));
+      padding: 0 2px;
+      opacity: 0;
+      pointer-events: none;
       cursor: pointer;
+      transition: opacity 0.22s ease, margin-top 0.18s ease;
     }
+    .map-label::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      top: 100%;
+      width: 1px;
+      height: var(--lift, 14px);
+      background: currentColor;
+      opacity: 0.45;
+      pointer-events: none;
+      transition: height 0.18s ease;
+    }
+    .map-label.on { opacity: 0.82; pointer-events: auto; }
+    .map-label.on.pinned, .map-label.on:hover { opacity: 1; }
+    .map-label.compact { font-size: 0; padding: 0; }
+    .map-label.compact::before { content: attr(data-glyph); font-size: 16px; }
+    .map-label.compact::after { opacity: 0.25; }
     .label-air { color: var(--label-air); }
     .label-sea, .label-port { text-shadow: none; }
     .label-sea { color: var(--label-sea); }

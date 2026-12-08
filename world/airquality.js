@@ -29,7 +29,7 @@ export class AirQuality {
       const pos = toLocal(p.lon, p.lat);
       const obj = new THREE.Object3D();
       obj.position.set(pos.x, Math.max(terrain.heightAt(pos.x, pos.z), 0) + 700, pos.z);
-      const label = makeLabel(`AQI ${p.name.toUpperCase()}`, { className: 'label-aqi', maxDistance: 120_000 });
+      const label = makeLabel(`AQI ${p.name.toUpperCase()}`, { className: 'label-aqi', maxDistance: 120_000, glyph: '●' });
       obj.add(label);
       setInfo(obj, `${p.name} air quality`, 'Waiting for Open-Meteo...');
       this.group.add(obj);
@@ -68,7 +68,8 @@ export class AirQuality {
         const [word, cls] = band(r.aqi);
         const l = this.labels[i];
         l.label.element.textContent = `AQI ${r.aqi} ${r.name.toUpperCase()}`;
-        l.label.element.className = `map-label ${cls}`;
+        l.label.element.classList.remove('label-aqi', 'aqi-good', 'aqi-moderate', 'aqi-sensitive', 'aqi-bad');
+        l.label.element.classList.add(cls);
         setInfo(l.obj, `${r.name} air quality`, `US AQI ${r.aqi} (${word})<br>PM2.5 ${r.pm25?.toFixed(1)} &micro;g/m&sup3;<br>Ozone ${r.o3?.toFixed(0)} &micro;g/m&sup3;<br>NO&#8322; ${r.no2?.toFixed(0)} &micro;g/m&sup3;<br>Via Open-Meteo`);
       });
       report('airquality', true);
