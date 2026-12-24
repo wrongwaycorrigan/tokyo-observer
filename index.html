@@ -341,7 +341,7 @@
       top: 50%;
       left: 50%;
       transform: translate(-50%, -50%);
-      width: 1040px;
+      width: 500px;
       max-width: calc(100% - 32px);
       max-height: calc(100% - 64px);
       overflow: auto;
@@ -354,28 +354,24 @@
     #panel-radio .close-x { background: #000000; color: #6ae8f1; }
     #sources fieldset { border: 1px solid var(--edge); padding: 8px 10px 10px; margin: 0 0 14px; min-width: 0; }
     #sources legend { color: var(--accent); padding: 0 6px; }
-    #sources .cfg-grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 18px; }
-    #sources .cfg-head { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid var(--edge); margin: 0 0 10px; padding-bottom: 4px; }
-    #sources .cfg-title { color: var(--text); letter-spacing: 1px; }
+    #sources .cfg-title { color: var(--text); letter-spacing: 1px; margin-bottom: 10px; }
+    #sources details { margin: 0 0 12px; }
+    #sources summary { color: var(--accent); cursor: pointer; margin-bottom: 8px; }
+    #sources summary:focus-visible { outline: 1px dotted var(--accent); }
+    #sources a { color: var(--link); }
+    #sources .feed-row { display: grid; grid-template-columns: 100px 1fr 60px 30px; gap: 8px; margin: 6px 0; align-items: center; }
     #sources .grp { border: 1px solid var(--edge); padding: 4px 8px 6px; margin: 0 0 10px; }
     #sources .grp legend { font-size: 14px; }
     #sources .row { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; gap: 8px; align-items: center; height: 19px; }
     #sources .row .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     #sources .row .detail { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 170px; text-align: right; font-size: 14px; }
     #sources .row.off .name { color: var(--muted); }
-    #sources .cfg-settings .field { grid-template-columns: 150px 1fr; }
-    #sources .cfg-settings { display: flex; flex-direction: column; }
-    #sources .cfg-display { margin-top: auto; margin-bottom: 0; }
     #sources .cfg-sub { color: var(--text); border-top: 1px solid var(--edge); margin: 10px 0 4px; padding-top: 8px; }
-    #sources .cfg-settings .feed-row, #sources .cfg-settings .feed-head { grid-template-columns: 100px 1fr 52px 30px; }
-    @media (max-width: 760px) { #sources .cfg-grid { grid-template-columns: 1fr; } }
     #sources .st-ok { color: #7ddfc5; }
     #sources .st-err { color: var(--label-quake); }
     #sources .st-wait { color: var(--accent); }
     #sources .st-off { color: var(--muted); }
-    #sources .field { display: grid; grid-template-columns: 200px 1fr; gap: 10px; align-items: center; margin: 6px 0; }
-    #sources .field small { display: block; color: var(--muted); font-size: 13px; line-height: 15px; }
-    #sources .field.check input { width: auto; accent-color: var(--select); }
+    #sources .field { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 10px; align-items: center; margin: 6px 0; }
     #sources .switch, #panel-radio .switch { display: flex; align-items: center; gap: 8px; }
     #sources .sw-side, #panel-radio .sw-side { font: inherit; background: none; border: 0; padding: 0; color: var(--text); cursor: pointer; }
     #sources .sw-side:first-child { min-width: 13ch; text-align: left; }
@@ -401,17 +397,12 @@
     }
     #sources input:focus { outline: 1px solid var(--select); }
     #sources input::placeholder { color: var(--status); opacity: 1; }
-    #sources .feed-row, #sources .feed-head { display: grid; grid-template-columns: 150px 1fr 64px 34px; gap: 8px; margin: 6px 0; align-items: center; }
-    #sources .feed-head { color: var(--muted); margin-top: 8px; }
     #sources .hint { color: var(--muted); }
-    #sources .feed-tools { margin-top: 8px; }
-    #sources .footer { display: flex; align-items: center; gap: 12px; border-top: 1px solid var(--edge); padding-top: 10px; }
-    #sources .footer .hint { flex: 1; }
-    #src-applied { color: #7ddfc5; }
 
     @media (max-width: 640px) {
       #panels { top: 32px; left: 8px; }
       .window { min-width: 180px; }
+      #sources .field:has(.switch) { grid-template-columns: 1fr; gap: 2px; }
     }
   </style>
 </head>
@@ -463,28 +454,8 @@
 
   <div id="sources" class="window hidden" role="dialog" aria-label="Settings">
     <button id="sources-close" class="close-x" title="Close (Esc)">[&#9632;]</button>
-    <div class="cfg-grid">
-    <section class="cfg-col cfg-status" aria-label="Status">
-      <div class="cfg-head"><span class="cfg-title">STATUS &#29366;&#24907;</span></div>
-      <div id="sources-groups"></div>
-    </section>
-    <section class="cfg-col cfg-settings" aria-label="Settings">
-      <div class="cfg-head"><span class="cfg-title">SETTINGS &#35373;&#23450;</span></div>
+    <div class="cfg-title">SETTINGS &#35373;&#23450;</div>
     <fieldset>
-      <legend>CONNECT</legend>
-      <label class="field" for="src-adsb"><span>AIRCRAFT<small>tar1090 / readsb aircraft.json</small></span>
-        <input id="src-adsb" type="url" spellcheck="false" placeholder="blank = adsb.lol relay">
-      </label>
-      <label class="field" for="src-ais"><span>SHIPS<small>aisstream.io API key</small></span>
-        <input id="src-ais" type="password" spellcheck="false" autocomplete="off" placeholder="paste key">
-      </label>
-      <div class="cfg-sub">CUSTOM FEEDS</div>
-      <div class="hint">GeoJSON points or a JSON list with lat/lon. The site must allow browser access (CORS).</div>
-      <div class="feed-head"><span>NAME</span><span>URL</span><span>SEC</span><span></span></div>
-      <div id="src-feeds"></div>
-      <div class="feed-tools"><button class="dosbtn" id="src-add">+ <span class="hk">A</span>dd feed</button></div>
-    </fieldset>
-    <fieldset class="cfg-display">
       <legend>DISPLAY</legend>
       <div class="field"><span>MONITOR</span>
         <span class="switch"><button type="button" class="sw-side" id="mask-slot">SHARP CZ-602D</button><label class="sw" title="Monitor"><input id="mask-toggle" type="checkbox"><i></i></label><button type="button" class="sw-side" id="mask-tri">SONY TRINITRON</button></span>
@@ -493,14 +464,30 @@
         <span class="switch"><button type="button" class="sw-side" id="pal-256">X68000 256</button><label class="sw" title="Palette"><input id="pal-toggle" type="checkbox"><i></i></label><button type="button" class="sw-side" id="pal-98">PC-98 16</button></span>
       </div>
     </fieldset>
-    </section>
-    </div>
-    <div class="footer">
-      <span class="hint" id="src-note">Stored in this browser only.</span>
-      <button class="dosbtn" id="src-apply">A<span class="hk">p</span>ply</button>
-      <button class="dosbtn" id="src-save"><span class="hk">S</span>ave</button>
-      <button class="dosbtn" id="src-cancel">Close</button>
-    </div>
+    <fieldset>
+      <legend>LIVE TRAFFIC</legend>
+      <div class="field"><span>PLANES</span><span id="src-air-state"></span></div>
+      <div class="field"><span>SHIPS</span><span id="src-sea-state"></span></div>
+      <label class="field" for="src-ais"><span>SHIP KEY</span>
+        <input id="src-ais" type="password" spellcheck="false" autocomplete="off" placeholder="paste free key">
+      </label>
+      <div class="hint">Ships need a free key from <a href="https://aisstream.io" target="_blank" rel="noopener">aisstream.io</a>.</div>
+    </fieldset>
+    <details>
+      <summary>ADVANCED</summary>
+      <label class="field" for="src-adsb"><span>MY RECEIVER</span>
+        <input id="src-adsb" type="url" spellcheck="false" placeholder="aircraft.json URL (optional)">
+      </label>
+      <div class="cfg-sub">CUSTOM FEEDS</div>
+      <div class="hint">GeoJSON points or a JSON list with lat/lon. The site must allow browser access (CORS).</div>
+      <div id="src-feeds"></div>
+      <button class="dosbtn" id="src-add">+ Add feed</button>
+    </details>
+    <details>
+      <summary>DATA STATUS <span id="src-summary" class="dim"></span></summary>
+      <div id="sources-groups"></div>
+    </details>
+    <div class="hint">Changes save automatically in this browser. Plane data: <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>, <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a>.</div>
   </div>
 
   <div id="info" class="window hidden">

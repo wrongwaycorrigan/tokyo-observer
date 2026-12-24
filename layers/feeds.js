@@ -78,7 +78,8 @@ async function refresh(feed) {
 function sync() {
   const wanted = new Map((settings.feeds ?? []).filter((f) => f.url).map((f) => [f.url, f]));
   for (const [url, entry] of active) {
-    if (wanted.has(url)) continue;
+    const next = wanted.get(url);
+    if (next && next.name === entry.feed.name && next.refresh === entry.feed.refresh) continue;
     clearInterval(entry.timer);
     for (const child of [...entry.group.children]) forget(child);
     root.remove(entry.group);
@@ -93,7 +94,7 @@ function sync() {
     const color = COLORS[i++ % COLORS.length];
     const material = gouraudMaterial({ vertexColors: false, tint: color, emissive: new THREE.Color(color).multiplyScalar(0.3).getHex() });
     const seconds = Math.max(15, Number(feed.refresh) || DEFAULT_REFRESH_S);
-    const entry = { group, material, timer: setInterval(() => refresh(feed), seconds * 1000) };
+    const entry = { feed, group, material, timer: setInterval(() => refresh(feed), seconds * 1000) };
     active.set(url, entry);
     register(`feed:${url}`, feed.name || 'Custom feed', url, { optional: true });
     refresh(feed);

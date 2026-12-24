@@ -6,7 +6,8 @@ import { gouraudMaterial } from './shading.js';
 import { register, report } from './sources.js';
 
 const DEM_URL = (z, x, y) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
-const COVER_URL = (z, x, y) => `https://mapproxy.terrascope.be/mapproxy/wmts/esa-worldcover-map-10m-2021-v2_map/webmercator/${z}/${x}/${y}.png`;
+// Bundled by tools/build_landcover.py: the ESA tile server rejects bursts of requests (429).
+const COVER_URL = (z) => `./data/landcover_${z}.png`;
 
 const VERTICAL_EXAGGERATION = 1.4;
 const LAND_MIN_M = 1.5;
@@ -62,27 +63,43 @@ function loadImage(url) {
   });
 }
 
+function mosaicCanvas(r) {
+  const canvas = document.createElement('canvas');
+  canvas.width = (r.x1 - r.x0 + 1) * 256;
+  canvas.height = (r.y1 - r.y0 + 1) * 256;
+  return canvas.getContext('2d', { willReadFrequently: true });
+}
+
+function readMosaic(ctx, r, z, missing) {
+  const { width: w, height: h } = ctx.canvas;
+  return { data: ctx.getImageData(0, 0, w, h).data, w, h, ox: r.x0 * 256, oy: r.y0 * 256, z, missing };
+}
+
+async function loadCover(bbox, z) {
+  const r = tileRange(bbox, z);
+  const ctx = mosaicCanvas(r);
+  const img = await loadImage(COVER_URL(z));
+  const fits = img?.width === ctx.canvas.width && img?.height === ctx.canvas.height;
+  if (fits) ctx.drawImage(img, 0, 0);
+  else console.warn(`[Terrain] ${COVER_URL(z)} is missing or the wrong size; run tools/build_landcover.py`);
+  return readMosaic(ctx, r, z, fits ? 0 : 1);
+}
+
 async function loadMosaic(urlFn, bbox, z) {
   const r = tileRange(bbox, z);
-  const cols = r.x1 - r.x0 + 1;
-  const rows = r.y1 - r.y0 + 1;
-  const canvas = document.createElement('canvas');
-  canvas.width = cols * 256;
-  canvas.height = rows * 256;
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const ctx = mosaicCanvas(r);
+  let missing = 0;
   const jobs = [];
   for (let ty = r.y0; ty <= r.y1; ty++) {
     for (let tx = r.x0; tx <= r.x1; tx++) {
       jobs.push(loadImage(urlFn(z, tx, ty)).then((img) => {
-        if (img) ctx.drawImage(img, (tx - r.x0) * 256, (ty - r.y0) * 256);
+        if (!img) missing++;
+        else ctx.drawImage(img, (tx - r.x0) * 256, (ty - r.y0) * 256);
       }));
     }
   }
   await Promise.all(jobs);
-  return {
-    data: ctx.getImageData(0, 0, canvas.width, canvas.height).data,
-    w: canvas.width, h: canvas.height, ox: r.x0 * 256, oy: r.y0 * 256, z,
-  };
+  return readMosaic(ctx, r, z, missing);
 }
 
 function mosaicPx(m, lon, lat) {
@@ -136,7 +153,7 @@ class Region {
     const bbox = bboxForHalfSize(this.half);
     [this.dem, this.cover] = await Promise.all([
       loadMosaic(DEM_URL, bbox, this.demZoom),
-      loadMosaic(COVER_URL, bbox, this.coverZoom),
+      loadCover(bbox, this.coverZoom),
     ]);
     this.buildHeights();
     this.texture = this.buildTexture();
@@ -295,9 +312,12 @@ export class Terrain {
 
   async load(onProgress = () => {}) {
     onProgress('Loading elevation and land cover...');
-    register('terrain', 'Elevation + land cover', 'AWS Terrain Tiles, ESA WorldCover');
+    register('terrain', 'Elevation + land cover', 'AWS Terrain Tiles, ESA WorldCover (bundled)');
     await Promise.all([this.inner.load(), this.outer.load()]);
-    report('terrain', true);
+    const regions = [this.inner, this.outer];
+    const noCover = regions.some((g) => g.cover.missing);
+    const noDem = regions.reduce((n, g) => n + g.dem.missing, 0);
+    report('terrain', !noCover && !noDem, noCover ? 'land cover missing' : noDem ? `${noDem} elevation tiles missing` : '');
     this.group.add(this.inner.mesh, this.outer.mesh);
   }
 

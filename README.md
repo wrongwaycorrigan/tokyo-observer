@@ -32,19 +32,20 @@ Then start the local server in that folder:
 
 Open http://localhost:8000
 
-`tools/serve.py` also relays live aircraft from adsb.lol. Any static file server
-(such as `python -m http.server 8000`) works too, but shows aircraft only if you
-connect your own receiver.
+Planes appear on their own: `tools/serve.py` relays live aircraft from adsb.fi,
+with adsb.lol as a backup. No account or key is needed. These services do not
+allow web pages to read them directly, so any other static file server (such as
+`python -m http.server 8000`) shows aircraft only if you connect your own receiver.
 
 ## Connect your own data (optional)
 
 Many live data sources are already connected to Tokyo Observer.
 
-Click **⛯** settings gear at the top right of the menu bar to view their status or add your own. 
+Click **⛯** settings gear at the top right of the menu bar. Changes save automatically.
 
-- **Aircraft:** Live air traffic will fly over the bay. If you have your own ADSB receiver you can use your own feed.
 - **Ships:** Populate the water with live ship traffic using a free API key from https://aisstream.io
-- **Bring your own data:** GeoJSON and JSON latitude/longitude data is supported. 
+- **Advanced:** Use your own ADS-B receiver instead of the built-in aircraft feed, or add GeoJSON and JSON latitude/longitude feeds.
+- **Data status:** See which live sources are working.
 
 Settings stay in your browser.
 
@@ -57,7 +58,7 @@ Settings stay in your browser.
 
 ## Data
 
-Open-Meteo, RainViewer, VATSIM METAR, JMA, aisstream.io, adsb.lol, SondeHub,
+Open-Meteo, RainViewer, VATSIM METAR, JMA, aisstream.io, adsb.fi, adsb.lol, SondeHub,
 wspr.live, USGS, wheretheiss.at, radio-browser.info, AWS Terrain Tiles, ESA
 WorldCover, OpenStreetMap, OurAirports and the Yale Bright Star Catalogue.
 
@@ -66,7 +67,7 @@ WorldCover, OpenStreetMap, OurAirports and the Yale Bright Star Catalogue.
 - three.js (MIT)
 - Roads, airport boundaries, terminals and port buildings (c) OpenStreetMap contributors, ODbL; runways from OurAirports
 - Skytree and Tokyo Tower geometry: PLATEAU (MLIT Japan), CC BY 4.0
-- Aircraft without a receiver: adsb.lol via `tools/serve.py` (ODbL)
+- Aircraft via `tools/serve.py`: [adsb.fi](https://adsb.fi) (personal, non-commercial use) and [adsb.lol](https://adsb.lol) (ODbL)
 - Stars: Yale Bright Star Catalogue, 5th ed. (Hoffleit & Warren), via CDS
 - Land cover: ESA WorldCover (CC BY 4.0); weather: Open-Meteo (CC BY 4.0)
 - DotGothic16 font by Fontworks (SIL OFL), via Google Fonts

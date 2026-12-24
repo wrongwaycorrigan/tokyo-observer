@@ -78,7 +78,7 @@ let group = null;
 let timer = null;
 const aircraft = new Map();
 
-function upsert(ac) {
+function upsert(ac, feedAge) {
   const altFt = typeof ac.alt_baro === 'number' ? ac.alt_baro : 0;
   const fix = new THREE.Vector3().copy(toLocal(ac.lon, ac.lat, Math.max(altFt * 0.3048, 40)));
   const speed = (ac.gs ?? 0) * 0.5144;
@@ -87,7 +87,7 @@ function upsert(ac) {
   const callsign = (ac.flight || ac.hex || '').trim();
   const tint = LOW_ALT.clone().lerp(HIGH_ALT, Math.min(1, altFt / 30_000));
 
-  const age = Number.isFinite(ac.seen_pos) ? ac.seen_pos : 0;
+  const age = (Number.isFinite(ac.seen_pos) ? ac.seen_pos : 0) + feedAge;
   const now = performance.now();
   const vel = new THREE.Vector3(Math.sin(track) * speed, climb, -Math.cos(track) * speed);
   const predicted = fix.clone().addScaledVector(vel, Math.min(age, MAX_EXTRAPOLATE_S));
@@ -142,33 +142,35 @@ function prune() {
 }
 
 async function refresh() {
+  const relay = !settings.adsbUrl;
+  if (relay && relayMissing) return;
   try {
-    const relay = !settings.adsbUrl;
-    if (relay && relayMissing) return;
     const res = await fetch(relay ? RELAY_URL : settings.adsbUrl, { cache: 'no-store' });
-    if (!res.ok) {
-      if (relay) {
-        relayMissing = res.status === 404;
-        report('adsb', null, 'relay off · run serve.py');
-      } else {
-        report('adsb', false, `HTTP ${res.status}`);
-      }
+    if (relay && res.status === 404) {
+      relayMissing = true;
+      report('adsb', null, 'start with tools/serve.py');
       return;
     }
-    report('adsb', true, relay ? 'adsb.lol via local relay' : '');
-    const data = await res.json();
-    for (const ac of data.aircraft ?? data.ac ?? []) {
-      if (Number.isFinite(ac.lat) && Number.isFinite(ac.lon) && ac.hex && hasCallsign(ac) && !isRotorcraft(ac)) upsert(ac);
+    if (!res.ok) {
+      report('adsb', false, relay ? 'sources busy, retrying' : `HTTP ${res.status}`);
+      return;
     }
-    prune();
+    const data = await res.json();
+    const feedAge = relay ? data.age ?? 0 : 0;
+    for (const ac of data.aircraft ?? data.ac ?? []) {
+      if (Number.isFinite(ac.lat) && Number.isFinite(ac.lon) && ac.hex && hasCallsign(ac) && !isRotorcraft(ac)) upsert(ac, feedAge);
+    }
+    report('adsb', true, relay ? `live via ${data.source}` : 'your receiver');
   } catch (e) {
-    report('adsb', false, e.message);
-    console.warn('[Traffic] receiver unreachable (CORS, mixed content, or offline):', e.message);
+    report('adsb', false, relay ? 'server not responding' : 'receiver unreachable');
+    console.warn('[Traffic] aircraft feed unreachable (CORS, mixed content, or offline):', e.message);
+  } finally {
+    prune();
   }
 }
 
 export function init(ctx) {
-  register('adsb', 'Aircraft (ADS-B)', 'tar1090 / readsb aircraft.json');
+  register('adsb', 'Aircraft (ADS-B)', 'adsb.fi, adsb.lol or your own receiver');
   onSettingsChange(() => { relayMissing = false; if (group.visible) refresh(); });
   group = new THREE.Group();
   group.visible = false;

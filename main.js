@@ -267,6 +267,7 @@ async function main() {
     row.querySelector('.f-sec').value = feed.refresh ?? 60;
     row.querySelector('.f-del').addEventListener('click', () => {
       row.remove();
+      commitSources();
       if (!$('src-feeds').children.length) feedRow();
     });
     $('src-feeds').appendChild(row);
@@ -296,11 +297,11 @@ async function main() {
     $('src-feeds').innerHTML = '';
     for (const f of settings.feeds ?? []) feedRow(f);
     feedRow();
-    $('src-note').textContent = 'Stored in this browser only.';
-    renderSourceTable();
     $('sources').classList.remove('hidden');
+    renderSources();
   }
   function closeSources() {
+    commitSources();
     $('sources').classList.add('hidden');
   }
   function readSources() {
@@ -311,24 +312,31 @@ async function main() {
     })).filter((f) => /^https?:\/\//i.test(f.url));
     return { adsbUrl: $('src-adsb').value.trim(), aisKey: $('src-ais').value.trim(), feeds: feedsList };
   }
-  function applySources() {
-    saveSettings(readSources(), { persist: false });
-    $('src-note').textContent = 'Applied for this session. Save to keep.';
-    renderSourceTable();
+  // Every change saves itself; unchanged values are skipped so live connections are not restarted.
+  function commitSources() {
+    const next = readSources();
+    const changed = Object.keys(next).some((k) => JSON.stringify(next[k]) !== JSON.stringify(settings[k]));
+    if (changed) saveSettings(next);
   }
-  function saveSources() {
-    saveSettings(readSources());
-    closeSources();
+  function renderSources() {
+    if ($('sources').classList.contains('hidden')) return;
+    renderSourceTable();
+    const { ok, total } = summary();
+    $('src-summary').textContent = `${ok} OF ${total} WORKING`;
+    for (const [id, el] of [['adsb', 'src-air-state'], ['ais', 'src-sea-state']]) {
+      const src = sources().find((s) => s.id === id);
+      $(el).className = `st-${src?.state ?? 'off'}`;
+      $(el).textContent = (src?.detail || (src?.state === 'ok' ? 'connected' : 'off')).toUpperCase();
+    }
   }
   function updateIndicator() {
     const { ok, err, total } = summary();
     const dot = $('connect-dot');
     dot.className = err === 0 && ok > 0 ? 'ok' : ok === 0 && total > 0 ? 'bad' : 'warn';
     $('menu-connect').title = `Settings and data sources (L): ${ok} of ${total} working`;
-    if (!$('sources').classList.contains('hidden')) renderSourceTable();
+    renderSources();
   }
   onSourcesChange(updateIndicator);
-  onSourcesChange(() => { if (!$('sources').classList.contains('hidden')) renderSourceTable(); });
   updateIndicator();
   $('menu-connect').addEventListener('click', () => ($('sources').classList.contains('hidden') ? openSources() : closeSources()));
   $('sources-close').addEventListener('click', closeSources);
@@ -347,18 +355,15 @@ async function main() {
   $('mask-slot').addEventListener('click', () => setMask(false));
   $('mask-tri').addEventListener('click', () => setMask(true));
   $('radio-close').addEventListener('click', () => setLayer('radio', false));
-  $('src-cancel').addEventListener('click', closeSources);
-  $('src-save').addEventListener('click', saveSources);
-  $('src-apply').addEventListener('click', applySources);
+  $('sources').addEventListener('change', commitSources);
   $('src-add').addEventListener('click', () => feedRow());
 
   window.addEventListener('keydown', (e) => {
+    const settingsOpen = !$('sources').classList.contains('hidden');
+    if (settingsOpen && e.key === 'Escape') { closeSources(); return; }
     if (e.target.tagName === 'INPUT') return;
-    if (!$('sources').classList.contains('hidden')) {
-      if (e.key === 'Escape') closeSources();
-      else if (e.key.toLowerCase() === 'a') feedRow().querySelector('.f-name').focus();
-      else if (e.key.toLowerCase() === 'p') applySources();
-      else if (e.key.toLowerCase() === 's') saveSources();
+    if (settingsOpen) {
+      if (e.key.toLowerCase() === 'l') closeSources();
       return;
     }
     if (e.key.toLowerCase() === 't' && !e.metaKey && !e.ctrlKey && !e.altKey) { setLabelMode(); return; }
