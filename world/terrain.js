@@ -9,6 +9,9 @@ const DEM_URL = (z, x, y) => `https://s3.amazonaws.com/elevation-tiles-prod/terr
 // Bundled by tools/build_landcover.py: the ESA tile server rejects bursts of requests (429).
 const COVER_URL = (z) => `./data/landcover_${z}.png`;
 
+const STALL_MS = 10_000;
+const TILE_ROUNDS = 2;
+
 const VERTICAL_EXAGGERATION = 1.4;
 const LAND_MIN_M = 1.5;
 const SEA_FLOOR_MIN_M = -4;
@@ -63,6 +66,43 @@ function loadImage(url) {
   });
 }
 
+// Shared by every mosaic, since they compete for the same connections.
+const tiles = { done: 0, total: 0, last: 0, onProgress: () => {} };
+
+// One round of downloads. Ends when every tile has settled, or when no tile anywhere
+// has arrived for STALL_MS, so a slow connection keeps going but a stuck one cannot hang startup.
+function tileRound(pending, onTile) {
+  return new Promise((resolve) => {
+    const active = new Map();
+    let watchdog = 0;
+    const finish = () => {
+      clearInterval(watchdog);
+      for (const img of active.values()) { img.onload = img.onerror = null; img.src = ''; }
+      resolve();
+    };
+    tiles.last = performance.now();
+    for (const tile of pending) {
+      const img = new Image();
+      active.set(tile, img);
+      img.crossOrigin = 'anonymous';
+      const settle = (ok) => {
+        active.delete(tile);
+        if (ok) {
+          tiles.last = performance.now();
+          pending.delete(tile);
+          onTile(tile, img);
+          tiles.onProgress(++tiles.done, tiles.total);
+        }
+        if (!active.size) finish();
+      };
+      img.onload = () => settle(true);
+      img.onerror = () => settle(false);
+      img.src = tile.url;
+    }
+    watchdog = setInterval(() => { if (performance.now() - tiles.last > STALL_MS) finish(); }, 500);
+  });
+}
+
 function mosaicCanvas(r) {
   const canvas = document.createElement('canvas');
   canvas.width = (r.x1 - r.x0 + 1) * 256;
@@ -88,18 +128,17 @@ async function loadCover(bbox, z) {
 async function loadMosaic(urlFn, bbox, z) {
   const r = tileRange(bbox, z);
   const ctx = mosaicCanvas(r);
-  let missing = 0;
-  const jobs = [];
+  const pending = new Set();
   for (let ty = r.y0; ty <= r.y1; ty++) {
     for (let tx = r.x0; tx <= r.x1; tx++) {
-      jobs.push(loadImage(urlFn(z, tx, ty)).then((img) => {
-        if (!img) missing++;
-        else ctx.drawImage(img, (tx - r.x0) * 256, (ty - r.y0) * 256);
-      }));
+      pending.add({ url: urlFn(z, tx, ty), x: (tx - r.x0) * 256, y: (ty - r.y0) * 256 });
     }
   }
-  await Promise.all(jobs);
-  return readMosaic(ctx, r, z, missing);
+  tiles.total += pending.size;
+  for (let round = 0; round < TILE_ROUNDS && pending.size; round++) {
+    await tileRound(pending, (tile, img) => ctx.drawImage(img, tile.x, tile.y));
+  }
+  return readMosaic(ctx, r, z, pending.size);
 }
 
 function mosaicPx(m, lon, lat) {
@@ -311,7 +350,7 @@ export class Terrain {
   }
 
   async load(onProgress = () => {}) {
-    onProgress('Loading elevation and land cover...');
+    tiles.onProgress = onProgress;
     register('terrain', 'Elevation + land cover', 'AWS Terrain Tiles, ESA WorldCover (bundled)');
     await Promise.all([this.inner.load(), this.outer.load()]);
     const regions = [this.inner, this.outer];

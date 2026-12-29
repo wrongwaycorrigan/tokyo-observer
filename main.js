@@ -35,7 +35,7 @@ import * as radiosondes from './layers/radiosondes.js';
 import * as quakes from './layers/quakes.js';
 import * as iss from './layers/iss.js';
 import { moonPhase } from './layers/moonBadge.js';
-import { bootError, finishBoot, stage, startBoot } from './world/boot.js';
+import { bootError, finishBoot, stage, stageProgress, startBoot } from './world/boot.js';
 
 const START_POSITION = new THREE.Vector3(-9_000, 13_500, 40_000);
 const IDLE_ROTATE_MS = 20_000;
@@ -46,6 +46,7 @@ const TOUR_MIN_MS = 150_000;
 const TOUR_MAX_MS = 240_000;
 const TOUR_FADE_MS = 1_600;
 const FRAME_MS = 1000 / 30;
+const FONT_WAIT_MS = 4_000;
 
 const LAYERS = {
   air: { module: traffic, title: 'AIR TRAFFIC', on: true },
@@ -62,7 +63,7 @@ const RAIN_AUDITION = params.has('rain') ? THREE.MathUtils.clamp(Number(params.g
 
 async function main() {
   startBoot();
-  await document.fonts.load('16px DotGothic16').catch(() => {});
+  await Promise.race([document.fonts.load('16px DotGothic16').catch(() => {}), new Promise((r) => setTimeout(r, FONT_WAIT_MS))]);
 
   initCrt();
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
@@ -137,7 +138,7 @@ async function main() {
 
   stage('terrain');
   const terrain = new Terrain();
-  await terrain.load();
+  await terrain.load(stageProgress);
   water.userData.setShore(terrain.shoreTexture());
   scene.add(terrain.group);
   stage('runways');

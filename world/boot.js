@@ -10,6 +10,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 let screen = null;
 let pending = null;
+let pendingText = '';
 let ready = Promise.resolve();
 
 function line(text = '', cls = '') {
@@ -63,9 +64,14 @@ export function stage(key) {
   const [file, label] = STAGES[key] ?? [key, ''];
   queue(async () => {
     finishPending();
-    pending = line(`  DEVICE = \\SYS\\${file}  ${label} ...`);
+    pendingText = `  DEVICE = \\SYS\\${file}  ${label} ...`;
+    pending = line(pendingText);
     await wait(120);
   });
+}
+
+export function stageProgress(done, total) {
+  if (pending) pending.textContent = `${pendingText} ${done}/${total}`;
 }
 
 export function bootError(message) {
